@@ -1,5 +1,5 @@
 /* Offline support: everything the app needs is cached on install. */
-const CACHE = "secret-word-v1";
+const CACHE = "secret-word-v2";
 const SHELL = [
   "./",
   "index.html",

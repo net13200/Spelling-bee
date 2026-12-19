@@ -28,7 +28,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html check.html manifest.webmanifest sw.js css js fonts icons _site/
+          cp -r index.html manifest.webmanifest sw.js css js fonts icons _site/
       - uses: actions/upload-pages-artifact@v3
       - id: deployment
         uses: actions/deploy-pages@v4

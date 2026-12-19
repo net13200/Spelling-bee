@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/busy-ptolemy-y4zceq]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

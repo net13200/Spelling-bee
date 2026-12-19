@@ -26,6 +26,7 @@
     hangman: { title: "איש תלוי", sub: "נחשו את האותיות", emoji: "🕵️" },
     treasure: { title: "תיבת האוצר", sub: "שומעים מילה וכותבים אותה", emoji: "💎" },
     missing: { title: "מה חסר?", sub: "מוצאים את האות החסרה", emoji: "🧩" },
+    mix: { title: "מיקס", sub: "כל המשחקים ביחד", emoji: "🎲" },
   };
 
   const ICON = {
@@ -113,34 +114,36 @@
   // ---------- Rounds ----------
   let round = null;
   function startRound(game) {
-    round = { game, ids: S.pickRound(game), i: 0, right: 0, retried: new Set(), unlockedBefore: unlockedSet() };
+    const items = game === "mix" ? S.pickMix() : S.pickRound(game).map((id) => ({ game, id }));
+    round = { mode: game, items, i: 0, right: 0, retried: new Set(), unlockedBefore: unlockedSet() };
     nextWord();
   }
   function unlockedSet() {
     return Object.keys(GAMES).filter((g) => S.unlockInfo(g).open);
   }
   function nextWord() {
-    if (round.i >= round.ids.length) return roundEnd();
-    const id = round.ids[round.i];
-    ({ hangman, treasure, missing })[round.game](id);
+    if (round.i >= round.items.length) return roundEnd();
+    const it = round.items[round.i];
+    ({ hangman, treasure, missing })[it.game](it.id);
   }
   // A word answered wrong comes back once at the end of the round.
   function finishWord(id, ok) {
+    const game = round.items[round.i].game;
     if (ok) round.right++;
-    else if (!round.retried.has(id) && round.game !== "hangman") {
-      round.retried.add(id);
-      round.ids.push(id);
+    else if (!round.retried.has(game + id) && game !== "hangman") {
+      round.retried.add(game + id);
+      round.items.push({ game, id });
     }
     round.i++;
   }
   function progressDots() {
-    return `<div class="dots">${round.ids.map((_, i) => `<i class="${i < round.i ? "done" : i === round.i ? "now" : ""}"></i>`).join("")}</div>`;
+    return `<div class="dots">${round.items.map((_, i) => `<i class="${i < round.i ? "done" : i === round.i ? "now" : ""}"></i>`).join("")}</div>`;
   }
 
   // "Next" stays disabled until the app has finished reading the spelling,
   // so the child hears the whole word spelled before moving on.
   function nextBtn() {
-    return `<button class="btn primary waiting" id="next" disabled>${round.i >= round.ids.length ? "סיום" : "המילה הבאה ←"}</button>`;
+    return `<button class="btn primary waiting" id="next" disabled>${round.i >= round.items.length ? "סיום" : "המילה הבאה ←"}</button>`;
   }
   let speechTurn = 0;
   function nextAfter(speech) {
@@ -177,7 +180,7 @@
     );
     A.sfx.sticker();
     say("סִיַּמְתָּ סִבּוּב! " + (newly.length ? "נִפְתַּח מִשְׂחָק חָדָשׁ!" : pick(PRAISE)));
-    const g = round.game;
+    const g = round.mode;
     on("#again", "click", () => startRound(g));
     on("#home", "click", home);
   }
@@ -565,8 +568,12 @@
 
     const gameRow = (g) => {
       const u = S.unlockInfo(g);
-      const mode = st.games[g];
-      const rule = g === "treasure" ? `נפתח אוטומטית אחרי ${S.UNLOCK.treasure} מילים שנפתרו בתלוי` : `נפתח אוטומטית אחרי ${S.UNLOCK.missing} מילים שנכתבו נכון בתיבת האוצר`;
+      const mode = st.games[g] || "auto";
+      const rule = {
+        treasure: `נפתח אוטומטית אחרי ${S.UNLOCK.treasure} מילים שנפתרו בתלוי`,
+        missing: `נפתח אוטומטית אחרי ${S.UNLOCK.missing} מילים שנכתבו נכון בתיבת האוצר`,
+        mix: "כל המשחקים הפתוחים לסירוגין, 6 מילים בסיבוב. נפתח אוטומטית כשיש לפחות שני משחקים פתוחים",
+      }[g];
       return `<div class="row-card">
         <div><b>${GAMES[g].emoji} ${GAMES[g].title}</b> — ${u.open ? "<span class='ok'>פתוח</span>" : "סגור" + (u.left ? ` (עוד ${u.left})` : "")}<br><small>${rule}</small></div>
         <div class="seg" data-game="${g}">
@@ -603,6 +610,7 @@
          <div class="row-card"><div><b>🕵️ איש תלוי</b> — <span class="ok">תמיד פתוח</span></div></div>
          ${gameRow("treasure")}
          ${gameRow("missing")}
+         ${gameRow("mix")}
 
          <h3>רמות</h3>
          <label class="row-card switch"><span>לפתוח את כל הרמות עכשיו<br><small>אחרת רמה נפתחת כש־70% מהמילים ברמה הקודמת נפתרו בתלוי. פתוחות עכשיו: ${open.join(", ")}</small></span>

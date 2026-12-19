@@ -23,7 +23,7 @@
   const letterName = (ch) => D.LETTERS[ch];
 
   const GAMES = {
-    hangman: { title: "המילה הסודית", sub: "נחשו את האותיות", emoji: "🕵️" },
+    hangman: { title: "איש תלוי", sub: "נחשו את האותיות", emoji: "🕵️" },
     treasure: { title: "תיבת האוצר", sub: "שומעים מילה וכותבים אותה", emoji: "💎" },
     missing: { title: "מה חסר?", sub: "מוצאים את האות החסרה", emoji: "🧩" },
   };
@@ -579,7 +579,7 @@
          <p class="hint">"יודע" = כתב את המילה בלי טעות בתיבת האוצר בשני ימים שונים. מילה שטעה בה חוזרת בסיבוב הבא.</p>
 
          <h3>משחקים</h3>
-         <div class="row-card"><div><b>🕵️ המילה הסודית (איש תלוי)</b> — <span class="ok">תמיד פתוח</span></div></div>
+         <div class="row-card"><div><b>🕵️ איש תלוי</b> — <span class="ok">תמיד פתוח</span></div></div>
          ${gameRow("treasure")}
          ${gameRow("missing")}
 

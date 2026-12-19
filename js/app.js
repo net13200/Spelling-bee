@@ -137,6 +137,27 @@
     return `<div class="dots">${round.ids.map((_, i) => `<i class="${i < round.i ? "done" : i === round.i ? "now" : ""}"></i>`).join("")}</div>`;
   }
 
+  // "Next" stays disabled until the app has finished reading the spelling,
+  // so the child hears the whole word spelled before moving on.
+  function nextBtn() {
+    return `<button class="btn primary waiting" id="next" disabled>${round.i >= round.ids.length ? "סיום" : "המילה הבאה ←"}</button>`;
+  }
+  let speechTurn = 0;
+  function nextAfter(speech) {
+    const turn = ++speechTurn;
+    const btn = $("#next");
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add("waiting");
+    }
+    return speech.then(() => {
+      const b = $("#next");
+      if (turn !== speechTurn || !b) return;
+      b.disabled = false;
+      b.classList.remove("waiting");
+    });
+  }
+
   function roundEnd() {
     S.roundDone();
     const newly = unlockedSet().filter((g) => !round.unlockedBefore.includes(g));
@@ -250,10 +271,10 @@
       $("#reveal").innerHTML = `<span class="pic">${x.e}</span>`;
       $("#reveal").classList.add("on");
       $(".keyboard").classList.add("done");
-      $("#after").innerHTML = `<button class="btn primary" id="next">${round.i >= round.ids.length ? "סיום" : "המילה הבאה ←"}</button>
+      $("#after").innerHTML = `${nextBtn()}
         <button class="btn small" id="hear">${ICON.speaker} שוב</button>`;
       on("#next", "click", nextWord);
-      const sayWord = () => say((won ? pick(PRAISE) + " הַמִּלָּה הִיא: " : "הַמִּלָּה הָיְתָה: ") + x.n + ".", spellOut(x.w) + ".", x.n);
+      const sayWord = () => nextAfter(say((won ? pick(PRAISE) + " הַמִּלָּה הִיא: " : "הַמִּלָּה הָיְתָה: ") + x.n + ".", spellOut(x.w) + ".", x.n));
       on("#hear", "click", sayWord);
       if (won) A.sfx.sticker();
       await wait(won ? 500 : 200);
@@ -362,11 +383,11 @@
         $("#compare").innerHTML = `<div class="label">כך כותבים:</div><div class="slots">${[...x.w].map((ch, i) => `<span class="slot ${typed[i] === ch ? "on" : "fix"}">${ch}</span>`).join("")}</div><span class="pic small">${x.e}</span>`;
         A.sfx.soft();
       }
-      $("#after").innerHTML = `<button class="btn primary" id="next">${round.i >= round.ids.length ? "סיום" : "המילה הבאה ←"}</button>`;
+      $("#after").innerHTML = `${nextBtn()}`;
       on("#next", "click", nextWord);
       await wait(300);
-      if (ok) say(pick(PRAISE), x.n + ": " + spellOut(x.w) + ".");
-      else say("כִּמְעַט!", explain, "כּוֹתְבִים " + x.n + ": " + spellOut(x.w) + ".", "נְנַסֶּה אֶת הַמִּלָּה הַזֹּאת שׁוּב.");
+      if (ok) nextAfter(say(pick(PRAISE), x.n + ": " + spellOut(x.w) + "."));
+      else nextAfter(say("כִּמְעַט!", explain, "כּוֹתְבִים " + x.n + ": " + spellOut(x.w) + ".", "נְנַסֶּה אֶת הַמִּלָּה הַזֹּאת שׁוּב."));
     });
   }
 
@@ -470,11 +491,11 @@
       bumpStars();
       $("#choices").innerHTML = `<span class="pic">${x.e}</span>`;
       $("#slots").classList.add(ok ? "right" : "soso");
-      $("#after").innerHTML = `<button class="btn primary" id="next">${round.i >= round.ids.length ? "סיום" : "המילה הבאה ←"}</button>`;
+      $("#after").innerHTML = `${nextBtn()}`;
       on("#next", "click", nextWord);
       if (ok) A.sfx.sticker();
       await wait(250);
-      say((ok ? pick(PRAISE) + " " : "") + x.n + ": " + spellOut(x.w) + ".");
+      nextAfter(say((ok ? pick(PRAISE) + " " : "") + x.n + ": " + spellOut(x.w) + "."));
     }
     ask();
   }

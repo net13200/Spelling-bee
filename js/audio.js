@@ -1,10 +1,7 @@
-/* Audio: device Hebrew voice and synthesized sound effects.
- *
- * Every spoken segment is { key, text }. If audio/manifest.json lists the key,
- * the pre-recorded (checked) file is played; otherwise the device's Hebrew
- * voice reads `text`. Hebrew TTS often ignores niqqud, so the recordings are
- * the intended long-term source — the device voice is a working fallback.
- * Sound effects are synthesized with WebAudio so nothing needs downloading. */
+/* Audio: the device's Hebrew voice reads every word and prompt, and sound
+ * effects are synthesized with WebAudio so nothing needs downloading.
+ * (Copied from Aleph; say() can also play checked recordings listed in an
+ * audio/manifest.json, which this app doesn't ship yet.) */
 (() => {
   "use strict";
 

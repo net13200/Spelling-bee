@@ -279,3 +279,32 @@ table.words td.w { font-size: 1.3rem; font-weight: 800; }
   .key { height: 46px; font-size: 1.45rem; }
   .slot { height: 46px; font-size: 1.8rem; }
 }
+
+/* Short screens (small phones): keep each game on one screen. */
+@media (max-height: 560px) {
+  .screen { padding-top: max(6px, env(safe-area-inset-top)); }
+  .topbar { min-height: 38px; }
+  .icon-btn { width: 36px; height: 36px; }
+  .stars { font-size: 1rem; padding: 4px 10px; }
+  .game { gap: 6px; }
+  .gallows { width: 118px; }
+  .chest svg { width: 64px; }
+  .clue { font-size: 1.1rem; padding: 5px 14px; }
+  .hear-row .btn, .btn { padding: 7px 14px; font-size: 1rem; }
+  .slot { width: 34px; height: 40px; font-size: 1.6rem; border-bottom-width: 3px; }
+  .slots.big .slot { width: 44px; height: 54px; font-size: 2.1rem; }
+  .answer { min-height: 44px; }
+  .key { height: 38px; font-size: 1.25rem; border-radius: 10px; }
+  .pic { font-size: 2.8rem; }
+  .pic.small { font-size: 1.8rem; }
+  .after { min-height: 44px; }
+  .choices { margin: 12px 0; }
+  .choice { width: 70px; height: 70px; font-size: 2.4rem; }
+  .home { margin-top: 10px; }
+  .logo span { width: 40px; height: 46px; font-size: 1.6rem; }
+  h1 { font-size: 1.6rem; margin-top: 8px; }
+  .stars.big { margin: 4px 0 10px; }
+  .tile { padding: 10px 14px; }
+  .tile-emoji { font-size: 2rem; }
+  .tile-text b { font-size: 1.15rem; }
+}

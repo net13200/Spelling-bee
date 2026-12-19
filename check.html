@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>בדיקת הגייה</title>
+<style>
+  body { font-family: "Noto Sans Hebrew", "Arial Hebrew", system-ui, sans-serif; background: #fef6e4; color: #3a2e5c; margin: 0; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .note { color: #7b7296; margin: 0 0 16px; }
+  .item { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 4px 10px rgba(90,60,130,.1); }
+  .item b { font-size: 1.1rem; }
+  .fix { color: #7b7296; font-size: .95rem; margin: 2px 0 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 10px 14px; background: #2fae64; color: #fff; font-weight: 700; }
+  button.alt { background: #ffb547; color: #3a2e5c; }
+  .rate { margin: 0 0 16px; }
+</style>
+</head>
+<body>
+<h1>בדיקת הגייה</h1>
+<p class="note">אותו קול ואותה מהירות כמו במשחק. רק בדיקה, המשחק עצמו עוד לא השתנה.</p>
+<p class="rate">מהירות: <input type="range" id="rate" min="0.6" max="1.1" step="0.05" value="0.85"> <span id="rv">0.85</span></p>
+<div id="list"></div>
+<script src="js/audio.js"></script>
+<script>
+  const ITEMS = [
+    ["1. לב", "ציירתי → צִיַּרְתִּי", [["משפט", "צִיַּרְתִּי לֵב אדום."]]],
+    ["1. טוש", "ציירתי → צִיַּרְתִּי", [["משפט", "צִיַּרְתִּי עם טוּשׁ כחול."]]],
+    ["2. עץ", "בחצר → בַּחֲצֵר", [["משפט", "בַּחֲצֵר יש עֵץ גבוה."]]],
+    ["3. פיל", "חדק → חֶדֶק", [["משפט", "לַפִּיל יש חֶדֶק ארוך."]]],
+    ["4. יער", "טיילנו → טִיַּלְנוּ", [["משפט", "טִיַּלְנוּ בַּיַּעַר עם הרבה עצים."]]],
+    ["5. סבתא", "אופה → אוֹפָה", [["משפט", "סַבְתָּא אוֹפָה עוגה."]]],
+    ["6. חולצה", "לבשתי → לָבַשְׁתִּי", [["משפט", "לָבַשְׁתִּי חֻלְצָה ירוקה."]]],
+    ["7. עיפרון", "חידדתי → חִדַּדְתִּי", [["משפט", "חִדַּדְתִּי את הָעִפָּרוֹן."]]],
+    ["8. צלחת", "שלוש דרכי כתיבה, איזו נשמעת נכון?", [["א", "צַלַּחַת"], ["ב", "צלחת"], ["ג", "צַלַחַת"], ["משפט", "שמתי אורז בַּצַּלַּחַת."]]],
+    ["9. טרקטור", "שלוש דרכי כתיבה, איזו נשמעת נכון?", [["א", "טרקטור"], ["ב", "טרַקְטוֹר"], ["ג", "טְרַקְטוֹר"], ["משפט (עם ב)", "הַטרקטור עובד בשדה."]]],
+    ["10. כדור", "בעטתי → בָּעַטְתִּי", [["משפט", "בָּעַטְתִּי בַּכַּדּוּר."]]],
+    ["11. ארנב", "גזר → גֶּזֶר", [["משפט", "הָאַרְנָב אוכל גֶּזֶר."]]],
+    ["12. סרגל", "מתחתי → מָתַחְתִּי", [["משפט", "מָתַחְתִּי קו עם סַרְגֵּל."]]],
+    ["13. חתול", "מיאו → מִיָּאוּ", [["משפט", "הֶחָתוּל אומר מִיָּאוּ."]]],
+    ["14. פרח", "קטפתי → קָטַפְתִּי", [["משפט", "קָטַפְתִּי פֶּרַח בגינה."]]],
+    ["15. תינוק", "עגלה → עֲגָלָה", [["משפט", "הַתִּינוֹק ישן בָּעֲגָלָה."]]],
+  ];
+  const A = Game.audio;
+  A.setRate(0.85);
+  document.getElementById("rate").addEventListener("input", (e) => {
+    A.setRate(Number(e.target.value));
+    document.getElementById("rv").textContent = e.target.value;
+  });
+  document.getElementById("list").innerHTML = ITEMS.map(([t, fix, vs], i) =>
+    `<div class="item"><b>${t}</b><div class="fix">${fix}</div><div class="row">${vs
+      .map(([label, text], j) => `<button class="${label.startsWith("משפט") ? "" : "alt"}" data-i="${i}" data-j="${j}">🔊 ${label}</button>`)
+      .join("")}</div></div>`).join("");
+  document.querySelectorAll("button[data-i]").forEach((b) =>
+    b.addEventListener("click", () => {
+      A.unlock();
+      A.say([{ text: ITEMS[b.dataset.i][2][b.dataset.j][1] }]);
+    }));
+</script>
+</body>
+</html>

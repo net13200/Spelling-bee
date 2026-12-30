@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>האזנה לקול</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 680px; padding: 16px 16px 120px; background: #f6f0fb; color: #2f2447; font: 17px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  p { margin: 6px 0; }
+  a { color: #5b3fa0; }
+  button { min-height: 48px; padding: 8px 16px; border: 0; border-radius: 14px; background: #e6daf5; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+  details { margin-top: 12px; padding: 0 12px; border-radius: 16px; background: #fff; }
+  summary { display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-weight: 800; font-size: 19px; cursor: pointer; }
+  summary small { font-weight: 500; }
+  .line { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #ece3f6; }
+  .line .say { flex: 1; background: none; padding: 8px 0; font-weight: 500; font-size: 20px; line-height: 1.7; text-align: start; }
+  .line.now .say { color: #a34b00; font-weight: 700; }
+  .line.heard .say::after { content: " ✓"; color: #2d7a43; }
+  .line .bad { min-width: 64px; padding: 8px 10px; font-size: 15px; }
+  .line .bad[aria-pressed="true"] { background: #b3261e; color: #fff; }
+  #bar { position: fixed; inset: auto 0 0; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #2f2447; color: #fff; }
+  #bar button { color: #2f2447; }
+</style>
+</head>
+<body>
+<h1>האזנה לקול</h1>
+<p>כל מה שהקול אומר. נוגעים במשפט כדי לשמוע, או מנגנים קבוצה שלמה ברצף. מה שלא נשמע נכון מסמנים ״לא טוב״, ובסוף מעתיקים את הרשימה ושולחים.</p>
+<p><a href="./">חזרה לאפליקציה</a></p>
+<div id="groups"><p role="status">טוען…</p></div>
+<p><small>הקול נוצר ב־<a href="https://github.com/maxmelichov/BlueTTS" dir="ltr">BlueTTS</a> (רישיון MIT). הקולות מבוססים על דוברי <a href="https://www.openslr.org/141/" dir="ltr">LibriTTS-R</a> (רישיון <a href="https://creativecommons.org/licenses/by/4.0/" dir="ltr">CC BY 4.0</a>).</small></p>
+<div id="bar"><span id="count" role="status"></span><button id="stop" type="button">עצירה</button><button id="copy" type="button">העתקת הרשימה</button></div>
+<script type="module">
+  import { sound, newest } from "./js/voice.js";
+  const $ = (q) => document.querySelector(q);
+  const KEY = "hebrew-voice-listen:" + location.pathname;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) {}
+  // Each mark is kept with the clip's id, so a line that was made again is to be heard again.
+  const { clips, titles } = await newest();
+  const ALL = Object.keys(clips);
+  const still = (o) => new Set(Object.keys(o || {}).filter((k) => clips[k]?.[3] === o[k]));
+  const bad = still(saved.bad);
+  const heard = still(saved.heard);
+  // Lines made again after they were heard, and lines added since the last visit: first in the list until heard.
+  const AGAIN = ALL.filter((k) => !heard.has(k) && (saved.heard?.[k] || saved.again?.includes(k) || (saved.all && !saved.all.includes(k))));
+  const player = new Audio();
+  let run = 0;
+  const lines = new Map();
+  const ids = (s) => Object.fromEntries([...s].map((k) => [k, clips[k][3]]));
+  const count = () => {
+    $("#count").textContent = `נשמעו ${heard.size} מתוך ${lines.size} · לא טובים: ${bad.size}`;
+    try { localStorage.setItem(KEY, JSON.stringify({ bad: ids(bad), heard: ids(heard), again: AGAIN.filter((k) => !heard.has(k)), all: ALL })); } catch (_) {}
+  };
+  async function play(key, mine) {
+    const blob = await sound([key], 60000);
+    if (mine !== run || !blob) return false;
+    const row = lines.get(key);
+    row.classList.add("now");
+    player.src = URL.createObjectURL(blob);
+    const ok = await new Promise((done) => {
+      player.onended = () => done(true);
+      player.onpause = () => player.ended || done(false);
+      player.onerror = () => done(false);
+      player.play().catch(() => done(false));
+    });
+    URL.revokeObjectURL(player.src);
+    row.classList.remove("now");
+    if (ok) heard.add(key), row.classList.add("heard"), count();
+    return ok && mine === run;
+  }
+  const stop = () => (run++, player.pause());
+  const groups = $("#groups");
+  groups.textContent = "";
+  for (const [name, title] of [["", "תוקן או חדש: לשמוע"], ...Object.entries(titles)]) {
+    const keys = name ? ALL.filter((k) => clips[k][0] === name && !AGAIN.includes(k)) : AGAIN;
+    if (!keys.length) continue;
+    const d = document.createElement("details");
+    d.innerHTML = `<summary>${title}<small>${keys.length}</small></summary><p><button type="button">לנגן הכול ברצף</button></p>`;
+    d.querySelector("button").onclick = async () => {
+      stop();
+      const mine = run;
+      const left = keys.filter((k) => !heard.has(k));
+      for (const k of left.length ? left : keys) {
+        lines.get(k).scrollIntoView({ block: "center" });
+        if (!(await play(k, mine))) return;
+      }
+    };
+    for (const k of keys) {
+      const row = document.createElement("div");
+      row.className = "line" + (heard.has(k) ? " heard" : "");
+      const say = Object.assign(document.createElement("button"), { type: "button", className: "say", textContent: k });
+      say.onclick = () => (stop(), play(k, run));
+      const no = Object.assign(document.createElement("button"), { type: "button", className: "bad", textContent: "לא טוב" });
+      no.setAttribute("aria-pressed", bad.has(k));
+      no.onclick = () => (bad.has(k) ? bad.delete(k) : bad.add(k), no.setAttribute("aria-pressed", bad.has(k)), count());
+      row.append(say, no);
+      d.append(row);
+      lines.set(k, row);
+    }
+    groups.append(d);
+  }
+  $("#stop").onclick = stop;
+  $("#copy").onclick = async (e) => {
+    const text = [...bad].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      e.target.textContent = bad.size ? "הועתק" : "אין מה להעתיק";
+    } catch (_) {
+      prompt("הרשימה:", text);
+    }
+    setTimeout(() => (e.target.textContent = "העתקת הרשימה"), 2000);
+  };
+  count();
+</script>
+</body>
+</html>

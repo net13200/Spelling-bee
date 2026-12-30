@@ -1,5 +1,7 @@
-/* Offline support: everything the app needs is cached on install. */
-const CACHE = "secret-word-v2";
+/* Offline support. The game's files are cached on install; the voice packs are
+ * kept by js/voice.js in their own cache ("hebrew-voice"), which survives updates. */
+const CACHE = "secret-word-v3";
+const VOICE = "hebrew-voice";
 const SHELL = [
   "./",
   "index.html",
@@ -9,6 +11,9 @@ const SHELL = [
   "js/store.js",
   "js/app.js",
   "js/splash.js",
+  "js/voice.js",
+  "js/player.js",
+  "voice/clips.json",
   "manifest.webmanifest",
   "icons/icon.svg",
   "icons/icon-192.png",
@@ -21,22 +26,26 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // "reload": from the site itself, never a file of the last version from the browser's cache.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== VOICE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Network first, so a new version shows up as soon as it's online;
-// the cache answers when offline.
+// Network first, so a new version shows up as soon as it's online; the cache
+// answers when offline. Voice packs and the "?now" list are js/voice.js's own.
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.pathname.endsWith(".pack") || url.search === "?now") return;
+  if (url.pathname.endsWith("/listen.html")) return e.respondWith(fetch(url, { cache: "no-cache" }));
   e.respondWith(
     fetch(e.request)
       .then((res) => {

@@ -1,104 +1,10 @@
-/* Audio: the device's Hebrew voice reads every word and prompt, and sound
- * effects are synthesized with WebAudio so nothing needs downloading.
- * (Copied from Aleph; say() can also play checked recordings listed in an
- * audio/manifest.json, which this app doesn't ship yet.) */
+/* Sound effects, synthesized with WebAudio so nothing needs downloading.
+ * Speech is the recorded voice in js/voice.js and js/player.js. */
 (() => {
   "use strict";
 
   const Game = (window.Game = window.Game || {});
-
-  let manifest = {};
-  let rate = 0.85;
-  let voice = null;
   let ctx = null;
-  let currentAudio = null;
-  let token = 0; // bumps on every new say() / stop(), cancelling older chains
-
-  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
-
-  function pickVoice() {
-    if (!synth) return;
-    const voices = synth.getVoices();
-    const he = voices.filter((v) => /^he|^iw/i.test(v.lang));
-    // Prefer a local (offline) voice.
-    voice = he.find((v) => v.localService) || he[0] || null;
-  }
-  if (synth) {
-    pickVoice();
-    synth.addEventListener && synth.addEventListener("voiceschanged", pickVoice);
-  }
-
-  async function loadManifest() {
-    try {
-      const res = await fetch("audio/manifest.json", { cache: "no-cache" });
-      if (res.ok) manifest = await res.json();
-    } catch (_) {
-      manifest = {};
-    }
-  }
-
-  function playFile(src) {
-    return new Promise((resolve) => {
-      const a = new Audio(src);
-      currentAudio = a;
-      a.playbackRate = Math.max(0.6, Math.min(1.2, rate / 0.85));
-      const finish = () => {
-        if (currentAudio === a) currentAudio = null;
-        resolve();
-      };
-      a.onended = finish;
-      a.onerror = finish;
-      a.play().catch(finish);
-    });
-  }
-
-  function speakText(text) {
-    return new Promise((resolve) => {
-      if (!synth) {
-        setTimeout(resolve, 300 + text.length * 60);
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "he-IL";
-      if (voice) u.voice = voice;
-      u.rate = rate;
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(guard);
-        resolve();
-      };
-      // Some engines never fire onend; never let the lesson hang on it.
-      const guard = setTimeout(finish, 1500 + (text.length * 160) / rate);
-      u.onend = finish;
-      u.onerror = finish;
-      synth.speak(u);
-    });
-  }
-
-  function stop() {
-    token++;
-    if (synth) synth.cancel();
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
-  }
-
-  // say([{key, text}, ...]) — plays segments in order. Resolves when done or
-  // when interrupted by another say()/stop().
-  async function say(segments) {
-    stop();
-    const myToken = token;
-    for (const seg of segments) {
-      if (myToken !== token) return;
-      if (!seg || !seg.text) continue;
-      const file = seg.key && manifest[seg.key];
-      if (file) await playFile("audio/" + file);
-      else await speakText(seg.text);
-    }
-  }
 
   // ---------- Sound effects ----------
   function audioCtx() {
@@ -163,32 +69,7 @@
   // iOS only lets audio start from a user gesture; call this from one.
   function unlock() {
     audioCtx();
-    if (synth && !unlock.done) {
-      unlock.done = true;
-      const u = new SpeechSynthesisUtterance(" ");
-      u.volume = 0;
-      synth.speak(u);
-    }
   }
 
-  Game.audio = {
-    loadManifest,
-    say,
-    stop,
-    sfx,
-    unlock,
-    setRate(r) {
-      rate = r;
-    },
-    hasHebrewVoice() {
-      pickVoice();
-      return !!voice;
-    },
-    voiceName() {
-      return voice ? voice.name : null;
-    },
-    recordedCount() {
-      return Object.keys(manifest).length;
-    },
-  };
+  Game.audio = { sfx, unlock };
 })();

@@ -54,6 +54,16 @@
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
 <script src="js/splash.js"></script>
+<script type="module">
+  // The recorded voice (from hebrew-voice-kit). The device's own voice speaks only
+  // while the clips have not arrived.
+  import { load } from "./js/voice.js";
+  import { say, hush, unlock } from "./js/player.js";
+  for (const e of ["pointerdown", "click"]) addEventListener(e, unlock);
+  window.Game.voice = { say, hush };
+  const start = () => load("main", "letters", "words");
+  document.readyState === "complete" ? start() : addEventListener("load", start);
+</script>
 <script>
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

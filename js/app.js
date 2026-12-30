@@ -17,8 +17,12 @@
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-  const PRAISE = ["כֹּל הַכָּבוֹד!", "מְצֻיָּן!", "יוֹפִי!", "אַלּוּף!", "נָכוֹן מְאוֹד!"];
-  const say = (...texts) => A.say(texts.filter(Boolean).map((text) => ({ text })));
+  const T = D.SAY;
+  const PRAISE = T.praise;
+  // The recorded voice (js/player.js, connected in index.html). The texts are said
+  // as one sentence, put together from the recorded pieces.
+  const say = (...texts) => (Game.voice ? Game.voice.say(texts.flat().filter(Boolean)) : Promise.resolve(null));
+  const hush = () => Game.voice && Game.voice.hush();
   const spellOut = (word) => [...word].map((ch) => D.LETTERS[ch]).join(", ");
   const letterName = (ch) => D.LETTERS[ch];
 
@@ -36,7 +40,7 @@
   };
 
   function show(html, cls = "") {
-    A.stop();
+    hush();
     app.className = "screen " + cls;
     app.innerHTML = html;
   }
@@ -179,7 +183,7 @@
       "end-screen"
     );
     A.sfx.sticker();
-    say("סִיַּמְתָּ סִבּוּב! " + (newly.length ? "נִפְתַּח מִשְׂחָק חָדָשׁ!" : pick(PRAISE)));
+    say(T.roundDone, newly.length ? T.newGame : pick(PRAISE));
     const g = round.mode;
     on("#again", "click", () => startRound(g));
     on("#home", "click", home);
@@ -236,7 +240,7 @@
       $("#tries").textContent = over ? "" : `נשארו ${MAX_MISSES - misses} ניסיונות`;
     };
     draw();
-    const clue = () => say("רֶמֶז: " + cat.say + ". " + letters.length + " אוֹתִיּוֹת.");
+    const clue = () => say(`${T.clue} ${cat.say}.`, T.count[letters.length]);
     clue();
     on("#clue", "click", clue);
     on("#home", "click", home);
@@ -277,7 +281,7 @@
       $("#after").innerHTML = `${nextBtn()}
         <button class="btn small" id="hear">${ICON.speaker} שוב</button>`;
       on("#next", "click", nextWord);
-      const sayWord = () => nextAfter(say((won ? pick(PRAISE) + " הַמִּלָּה הִיא: " : "הַמִּלָּה הָיְתָה: ") + x.n + ".", spellOut(x.w) + ".", x.n));
+      const sayWord = () => nextAfter(won ? say(pick(PRAISE), T.wordIs, x.n, spellOut(x.w)) : say(T.wordWas, x.n, spellOut(x.w), x.n));
       on("#hear", "click", sayWord);
       if (won) A.sfx.sticker();
       await wait(won ? 500 : 200);
@@ -331,7 +335,7 @@
     draw();
     const sayWord = () => say(x.n);
     const saySentence = () => say(x.s, x.n);
-    say("כְּתֹב אֶת הַמִּלָּה: " + x.n + ".", x.s, x.n);
+    say(T.write, x.n, x.s, x.n);
     on("#hear", "click", sayWord);
     on("#sentence", "click", saySentence);
     on("#home", "click", home);
@@ -355,7 +359,7 @@
       const attempt = typed.join("");
       const ok = attempt === x.w;
       const mixups = [];
-      let explain = "";
+      let explain = [];
       if (!ok) {
         const target = [...x.w];
         if (typed.length === target.length) {
@@ -366,9 +370,9 @@
           const got = typed[first];
           const want = target[first];
           if (D.base(got) === D.base(want))
-            explain = want === D.base(want) ? `בְּאֶמְצַע מִלָּה כּוֹתְבִים ${letterName(want)}.` : `בְּסוֹף מִלָּה כּוֹתְבִים ${letterName(want)}.`;
+            explain = [want === D.base(want) ? T.midWrite : T.endWrite, letterName(want)];
           else if (D.soundsAlike(D.base(got), D.base(want)))
-            explain = `${letterName(got)} נִשְׁמַעַת כְּמוֹ ${letterName(want)}, אֲבָל בַּמִּלָּה ${x.n} כּוֹתְבִים ${letterName(want)}.`;
+            explain = [letterName(got), T.soundsLike, letterName(want), T.butInWord, x.n, T.weWrite, letterName(want)];
         } else mixups.push(typed.length < target.length ? "חסרה אות" : "אות מיותרת");
       }
       S.record("treasure", id, ok, mixups);
@@ -389,8 +393,8 @@
       $("#after").innerHTML = `${nextBtn()}`;
       on("#next", "click", nextWord);
       await wait(300);
-      if (ok) nextAfter(say(pick(PRAISE), x.n + ": " + spellOut(x.w) + "."));
-      else nextAfter(say("כִּמְעַט!", explain, "כּוֹתְבִים " + x.n + ": " + spellOut(x.w) + ".", "נְנַסֶּה אֶת הַמִּלָּה הַזֹּאת שׁוּב."));
+      if (ok) nextAfter(say(pick(PRAISE), x.n, spellOut(x.w)));
+      else nextAfter(say(T.almost, explain, T.weWrite, x.n, spellOut(x.w), T.tryWordAgain));
     });
   }
 
@@ -442,7 +446,7 @@
     );
     on("#home", "click", home);
     on("#hear", "click", () => say(x.n));
-    say("אֵיזוֹ אוֹת חֲסֵרָה? " + x.n);
+    say(T.whichMissing, x.n);
 
     const draw = () => {
       $("#slots").innerHTML = L.map((ch, i) => {
@@ -480,10 +484,10 @@
           if (!anyMistake) mixups.push(`${ch}>${right}`);
           anyMistake = true;
           if (D.base(ch) === D.base(right))
-            say(right === D.base(right) ? "זֹאת אוֹת סוֹפִית. הִיא בָּאָה רַק בְּסוֹף מִלָּה." : `בְּסוֹף מִלָּה כּוֹתְבִים ${letterName(right)}.`);
+            say(right === D.base(right) ? T.finalOnly : [T.endWrite, letterName(right)]);
           else if (D.soundsAlike(ch, D.base(right)))
-            say(`${letterName(ch)} נִשְׁמַעַת כְּמוֹ ${letterName(right)}, אֲבָל בַּמִּלָּה ${x.n} כּוֹתְבִים אוֹת אַחֶרֶת.`);
-          else say("נַסֵּה שׁוּב.");
+            say(letterName(ch), T.soundsLike, letterName(right), T.butInWord, x.n, T.otherLetter);
+          else say(T.tryAgain);
         })
       );
     };
@@ -498,7 +502,7 @@
       on("#next", "click", nextWord);
       if (ok) A.sfx.sticker();
       await wait(250);
-      nextAfter(say((ok ? pick(PRAISE) + " " : "") + x.n + ": " + spellOut(x.w) + "."));
+      nextAfter(say(ok && pick(PRAISE), x.n, spellOut(x.w)));
     }
     ask();
   }
@@ -617,9 +621,8 @@
            <input type="checkbox" id="all" ${st.allLevels ? "checked" : ""}></label>
 
          <h3>קול</h3>
-         <div class="row-card"><span>מהירות הדיבור</span><input type="range" id="rate" min="0.6" max="1.1" step="0.05" value="${st.rate}"></div>
-         <p class="hint">${A.hasHebrewVoice() ? "קול עברי במכשיר: " + esc(A.voiceName()) : "⚠️ לא נמצא קול עברי במכשיר. באייפון: הגדרות ← נגישות ← תוכן מדובר ← קולות ← עברית."}<br>
-         כדאי לעבור פעם אחת על כל המילים עם 🔊 ולוודא שהקול מבטא אותן נכון.</p>
+         <a class="row-card link" href="listen.html" target="_blank" rel="noopener"><span>🎧 האזנה לכל המשפטים<br><small>כל מה שהמשחק אומר, מוקלט מראש. אפשר לסמן "לא טוב" ולשלוח את הרשימה לתיקון.</small></span><span>←</span></a>
+         <p class="hint">הקול: Noa מ־<a href="https://github.com/maxmelichov/BlueTTS" target="_blank" rel="noopener">BlueTTS</a> (MIT), על בסיס דוברי <a href="https://www.openslr.org/141/" target="_blank" rel="noopener">LibriTTS-R</a> (CC BY 4.0).</p>
 
          <h3>המילים</h3>
          ${levels}
@@ -641,12 +644,6 @@
       S.save();
       parentHome();
     });
-    on("#rate", "change", (e) => {
-      st.rate = Number(e.target.value);
-      A.setRate(st.rate);
-      S.save();
-      say("תַּפּוּחַ");
-    });
     $$(".say-btn").forEach((b) =>
       b.addEventListener("click", () => {
         A.unlock();
@@ -663,6 +660,5 @@
   }
 
   // ---------- Start ----------
-  A.setRate(S.get().rate);
   home();
 })();
